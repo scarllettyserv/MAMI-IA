@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAMI FLOP IA</title>
+    <style>
+        /* Reset básico e Fontes */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #02040a; /* Fundo azul muito escuro */
+            color: #e0e0e0;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* Canvas do Fundo Binário */
+        #binaryCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+        }
+
+        /* Layout Principal do App (Por cima do Canvas) */
+        .app-container {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            width: 100%;
+            height: 100%;
+            background: rgba(2, 4, 10, 0.6); /* Efeito vidro para ver o fundo */
+            backdrop-filter: blur(4px);
+        }
+
+        /* Barra Lateral (Sidebar) */
+        .sidebar {
+            width: 260px;
+            background: rgba(4, 8, 20, 0.8);
+            border-right: 1px solid rgba(0, 243, 255, 0.2);
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+            box-shadow: 2px 0 15px rgba(0, 243, 255, 0.05);
+        }
+
+        .new-chat-btn {
+            background: transparent;
+            color: #00f3ff;
+            border: 1px solid #00f3ff;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .new-chat-btn:hover {
+            background: rgba(0, 243, 255, 0.1);
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+        }
+
+        .history {
+            margin-top: 2rem;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            padding: 10px;
+            margin-bottom: 5px;
+            border-radius: 6px;
+            cursor: pointer;
+            color: #a0a0a0;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+        }
+
+        .history-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+        }
+
+        /* Área de Chat Principal */
+        .chat-main {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Cabeçalho */
+        header {
+            padding: 1rem 2rem;
+            border-bottom: 1px solid rgba(0, 243, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #fff;
+            text-shadow: 0 0 10px #00f3ff, 0 0 20px #00f3ff;
+            letter-spacing: 1px;
+        }
+
+        /* Container de Mensagens */
+        .messages-container {
+            flex-grow: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 1rem;
+            border-radius: 8px;
+            line-height: 1.5;
+        }
+
+        .message.user {
+            background: rgba(255, 255, 255, 0.05);
+            align-self: flex-end;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .message.ai {
+            background: rgba(0, 243, 255, 0.05);
+            align-self: flex-start;
+            border-left: 3px solid #00f3ff;
+            box-shadow: -2px 0 10px rgba(0, 243, 255, 0.1);
+        }
+
+        /* Área de Input */
+        .input-container {
+            padding: 2rem;
+            background: linear-gradient(to top, rgba(2, 4, 10, 1) 40%, rgba(2, 4, 10, 0));
+        }
+
+        .input-box {
+            max-width: 800px;
+            margin: 0 auto;
+            display: flex;
+            align-items: flex-end;
+            background: rgba(10, 15, 30, 0.8);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.1);
+            transition: box-shadow 0.3s;
+        }
+
+        .input-box:focus-within {
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+            border-color: #00f3ff;
+        }
+
+        .attach-btn {
+            background: transparent;
+            border: none;
+            color: #a0a0a0;
+            cursor: pointer;
+            padding: 10px;
+            font-size: 1.2rem;
+            transition: color 0.3s;
+        }
+
+        .attach-btn:hover {
+            color: #00f3ff;
+        }
+
+        .file-input {
+            display: none; /* Escondido, ativado pelo botão attach */
+        }
+
+        textarea {
+            flex-grow: 1;
+            background: transparent;
+            border: none;
+            color: #fff;
+            padding: 10px;
+            resize: none;
+            outline: none;
+            font-size: 1rem;
+            max-height: 150px;
+            min-height: 24px;
+        }
+
+        textarea::placeholder {
+            color: #666;
+        }
+
+        .send-btn {
+            background: #00f3ff;
+            color: #02040a;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 15px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .send-btn:hover {
+            box-shadow: 0 0 15px #00f3ff;
+            transform: scale(1.05);
+        }
+
+        /* Scrollbar customizada */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 243, 255, 0.2);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 243, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="binaryCanvas"></canvas>
+
+    <div class="app-container">
+        
+        <aside class="sidebar">
+            <button class="new-chat-btn">
+                <span>+</span> Novo Chat
+            </button>
+            <div class="history">
+                <div class="history-item">Análise do Relatório Q3</div>
+                <div class="history-item">O que é Física Quântica?</div>
+                <div class="history-item">Resumo do documento.pdf</div>
+            </div>
+        </aside>
+
+        <main class="chat-main">
+            <header>
+                <div class="logo">MAMI FLOP IA</div>
+                <div style="font-size: 0.8rem; color: #00f3ff;">Status: Online</div>
+            </header>
+
+            <div class="messages-container" id="chat">
+                <div class="message ai">
+                    <strong>MAMI FLOP:</strong> Olá! Eu sou a MAMI FLOP IA. Estou pronta para responder suas perguntas ou analisar qualquer documento que você enviar. Como posso ajudar agora?
+                </div>
+            </div>
+
+            <div class="input-container">
+                <div class="input-box">
+                    <label for="fileUpload" class="attach-btn" title="Anexar documento">
+                        📎
+                    </label>
+                    <input type="file" id="fileUpload" class="file-input" accept=".pdf,.doc,.docx,.txt">
+                    
+                    <textarea id="userInput" rows="1" placeholder="Envie uma mensagem para a MAMI FLOP..."></textarea>
+                    
+                    <button class="send-btn" id="sendBtn">Enviar</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // --- ANIMAÇÃO DOS NÚMEROS BINÁRIOS (BACKGROUND) ---
+        const canvas = document.getElementById('binaryCanvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const binaryChars = '01';
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = [];
+
+        for(let x = 0; x < columns; x++) {
+            drops[x] = Math.random() * canvas.height; // Começa de pontos aleatórios
+        }
+
+        function drawMatrix() {
+            // Fundo escuro com opacidade para criar o rastro
+            ctx.fillStyle = 'rgba(2, 4, 10, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Estilo do texto Neon
+            ctx.fillStyle = '#00f3ff';
+            ctx.shadowBlur = 5;
+            ctx.shadowColor = '#00f3ff';
+            ctx.font = fontSize + 'px monospace';
+
+            for(let i = 0; i < drops.length; i++) {
+                const text = binaryChars.charAt(Math.floor(Math.random() * binaryChars.length));
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+                // Reseta a gota de volta para o topo de forma aleatória
+                if(drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+        setInterval(drawMatrix, 50);
+
+        // Ajusta o canvas se a janela for redimensionada
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // --- LÓGICA DO CHAT ---
+        const sendBtn = document.getElementById('sendBtn');
+        const userInput = document.getElementById('userInput');
+        const chatContainer = document.getElementById('chat');
+        const fileUpload = document.getElementById('fileUpload');
+
+        // Função para adicionar mensagens na tela
+        function addMessage(text, sender) {
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', sender);
+            
+            const senderName = sender === 'user' ? 'Você' : 'MAMI FLOP';
+            msgDiv.innerHTML = `<strong>${senderName}:</strong> ${text}`;
+            
+            chatContainer.appendChild(msgDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // Função principal de envio
+        function handleSend() {
+            const text = userInput.value.trim();
+            if (text === '') return;
+
+            addMessage(text, 'user');
+            userInput.value = '';
+            
+            // Simulação de resposta da IA
+            setTimeout(() => {
+                addMessage("Processando dados e consultando minha base de conhecimento em rede neural... Resposta simulada recebida com sucesso.", 'ai');
+            }, 1000);
+        }
+
+        // Eventos de clique e teclado
+        sendBtn.addEventListener('click', handleSend);
+        
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSend();
+            }
+        });
+
+        // --- LÓGICA DE UPLOAD DE DOCUMENTO ---
+        fileUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if(file) {
+                addMessage(`📁 Arquivo anexado: ${file.name}. Solicito análise profunda deste documento.`, 'user');
+                
+                setTimeout(() => {
+                    addMessage(`Iniciando a decodificação e análise estrutural do arquivo "${file.name}"... O documento foi escaneado com sucesso. Como deseja explorar este conteúdo?`, 'ai');
+                }, 1500);
+            }
+        });
+    </script>
+</body>
+</html>
+
